@@ -1,6 +1,6 @@
 # Project status
 
-_Updated: 2026-11-28_
+_Updated: 2026-11-30_
 
 ## Goal
 Mpbkpu: a multi-platform backup utility with encryption and compression, on local and remote file systems
@@ -13,64 +13,54 @@ in `Setup/`, CI in `.github/workflows/tests.yml`. MediaFire uses the author's `M
 | Area | What | How it was verified |
 |---|---|---|
 | Platform | .NET 10, Avalonia 12.2, AvaloniaSingleWindow 1.2.0, Material.Icons, EF Core 10 | build, app started |
-| Backup logic | Chains (`FullBackupEveryDays`, `KeepChains`), encryption v2 with HMAC, locked/changed files as warnings, `Exclude` honoured, free space in the confirmation, `ForeignDatabaseException`, verify with errors is a failure, verification after the backup (`Verify`, CLI `--verify`) | `Tests/Regressions.cs` |
-| Sync | Unchanged files kept, hidden/excluded/unreadable items never deleted, temp file + rename | `Tests/Sync.cs` |
-| Multiple destinations | Library, CLI, GUI; parallel copy engine; local file systems copy in parallel | regression tests; CLI end to end on 3 folders; GUI on screen |
-| CLI | Redirected output, exit codes (0 ok, 1 error, 2 cancelled, -1 invalid arguments), `--log`, credentials per destination as `N=value` | `Tests/CommandLine.cs`; by hand in a real console |
-| Credentials | OS secure storage (`SecretStore`), passwords masked in logs and database | tests |
-| MediaFire | Backup and verify with the user's account (MediaFireApi 0.2.2) | user |
-| GUI | Light/dark theme, "Copy command", backup browser, files being copied, history result icons, exclusions | on screen by the user (2026-11-26/27) |
-| Setup | `Setup/build.bat` (restore + clean per runtime before publish) + `Setup/Mpbkpu.iss` | build.bat run, published exe starts; installer compiled, not run |
+| Backup logic | Chains, encryption v2 with HMAC, locked/changed files as warnings, `Exclude`, free space in the confirmation, `ForeignDatabaseException`, verification after the backup | `Tests/Regressions.cs` |
+| Restore | Free space in the confirmation (CLI warning, GUI question only when short), `--exclude` (neither restored nor deleted), replaced files keep the backed up size | `Regressions.Restore*` |
+| Sync / restore names | Matched with the case rule of the destination (`IFileManager.PathComparer`); macOS local = case-insensitive | `Sync`/`Regressions` tests (Windows) |
+| Multiple destinations | Library, CLI, GUI; parallel copy engine | regression tests; CLI end to end; GUI on screen |
+| CLI | Redirected output, exit codes, `--log`, credentials `N=value`; `runJob -j` runs a job of the GUI with its saved passwords | `Tests/CommandLine.cs`, `Tests/GuiJobs.cs` |
+| Jobs of the GUI in the library | `MpbkpuLib/Settings` (`Job`, `AppSettings`, `JobRuns`, `SettingsBinder`); old settings.json type names read | `Tests/GuiJobs.cs` |
+| Credentials | OS secure storage, masked in logs/database; clear message for a missing required secret | tests; message on screen by the user |
+| MediaFire | Backup and verify with the user's account | user |
+| GUI | Scheduled view inside the job list (empty state on screen by the agent); phase list with segmented bar on the running page (on screen: agent with a test backup, user after the thread fix); destinations list in the job settings (used by the user) | on screen |
+| Setup | `Setup/build.bat` + `Setup/Mpbkpu.iss`; `Setup/publish.sh` (Linux tar.gz) | build.bat run; publish.sh run from Git Bash on Windows only |
 
-Tests: 117 pass locally with `dotnet test Tests/Tests.csproj` (~8 min; `FileManagers` tests are explicit). Clean
-build: 0 warnings, 0 errors.
+Tests: 126 passed in the last full run (2026-11-30), `GuiJobs` (3) passed after the last change. Clean build of the
+solution: 0 warnings. Everything is committed (`main` = `origin/main` = `e27469c`); the CI run of `e27469c` was in
+progress at the end of the session, `f0db392` and `a490ae5` passed.
 
-## Current state
-Everything is committed and pushed (`main` = `origin/main` = `a6fbe48`, workflow actions updated to
-`checkout@v7`/`setup-dotnet@v6`). Implemented in the 2026-11-27 session,
-**build passes but not seen on screen**:
-- Update check (`Utility/UpdateChecker`, "Updates" card in the settings page, "Update available" in the sidebar,
-  `Setup/Mpbkpu.iss` restarts the GUI): check, download and SHA-256 verification tried against the real v0.1.0 release.
-  A real update never tried.
-- Restore of a whole backup from the history (`Utility/ItemRestore`): `Regressions.RestoreWholeBackupIntoFolderKeepsOtherFiles`.
-- "Test connection" in the job settings, progress/cancel for download and restore (`Controls/Spinner`); not tried with
-  remote services.
-- Automatic runs (`Utility/JobScheduler`, `WindowsTask`, `SystemdTimer`, `LaunchAgent`, `ScheduledRun`, `--run-job`):
-  tried on Windows with a scratch program (task XML created and removed, headless run, results merge, lock). Not
-  tried: a task started by Windows, Linux and macOS.
-- Scheduled view (in `Pages/JobListPage`, in place of the job list since 2026-11-28; build passes, not seen on
-  screen), settings page (`Pages/SettingsPage`: theme, accent, updates, export/import),
-  accent color following the system (`Utility/AccentPalette`, contrast checked numerically).
-- Verification card in the job settings (logic tested, see above).
-- Phase list on the running page (2026-11-28): seen on screen with a local test backup (KeepChains 1, verify all):
-  phases, durations, "not needed", segmented bar. Not seen: a failed or cancelled run, a synchronization.
-  The delete page of the history uses the same controls (build and delete tests pass). After moving the phases to
-  `Controls/PhaseList` the running page failed with "The calling thread cannot access this object" (control looked up
-  from the job thread); fixed and checked on screen by the user.
-- Error reports to GlitchTip (2026-11-28, `Utility/ErrorReporting`, Sentry 7.1.0): build passes; no event sent yet,
-  so not verified that GlitchTip receives them.
-- Clear message for a missing required secret (2026-11-28, `Job.Position.GetMissingSecret`): checked on screen by
-  the user. The destination passwords of "Pico Torrent" had been deleted by an agent screen test and were restored.
-- Export/import of jobs (`Utility/JobTransfer`): round trip tried with a scratch program (no secrets, new job ids,
-  position ids kept, history cleared, schedule off, foreign `$type`/empty/newer files refused). File pickers not tried.
-- CI: the first run (`23d529c`) failed on `Utilities.LocalDatesAreUtcAndLinksAreNotFollowed`: broken file links were
-  listed (the runner can create file links, this PC cannot). Fixed in `f2a03cc` (`BaseLocalFileSystem` resolves file
-  links to their target, skips broken ones). CI runs of `f2a03cc` and `a6fbe48`: success (checked 2026-11-28).
-
-Older items not verified on a real service or on screen: FTP/SFTP/MEGA/MediaFire service options, pCloud, compression
-on Dropbox/Nextcloud, switches/free space dialog/path hints in the GUI.
+## Changed in the 2026-11-28/30 sessions (not yet verified where noted)
+- Scheduled jobs shown in place of the job list (`Pages/JobListPage`); settings button opens the job settings scrolled
+  to the schedule card (`JobSettingsPage(job, showSchedule)`): not seen on screen.
+- Phases: `Controls/PhaseList`, `Controls/PhaseHeader`, `Models/JobPhase`, `Models/JobProgressModel` (replaces
+  `BackupVerifyPageModel`), used by `JobRunningPage` and `DeleteBackupPage`; `DeleteJob.Steps.DeleteFiles` added.
+  Delete page not confirmed on screen; failed/cancelled runs and syncs not seen.
+- Missing secrets: `Job.Position.GetMissingSecret` (shared with `PositionDetail` validation), check before run/open in
+  `JobListPage`, scheduled result names the secret.
+- Error reports to GlitchTip (`MpbkpuLib/Utility/ErrorReporting.cs`, Sentry 7.1.0, settings switch, CLI
+  `MPBKPU_ERROR_REPORTS=0`): **no event sent, reception not verified**.
+- Job settings: destinations in one list on the right (`Controls/DestinationItem`), closed when editing an existing
+  job: the last change not confirmed by the user.
+- SMB rewritten on SMBLibrary 1.5.8.1 (`FileManagers/Smb.cs`, EzSmb removed): only unit tests, **never tried with a
+  real server**.
+- MediaFire `IsCaseSensitive = false` (the user's choice, not verified on the service).
+- Scheduler entries run the CLI (`mpbkpu runJob -j id -y`, Windows through `conhost --headless`, rewritten by the GUI
+  at startup; GUI `--run-job` still used without the CLI next to the GUI). The user saw a Windows scheduled run with an
+  empty log: fixed (job log at Info level), **fix not yet seen on a scheduled run**.
+- `BaseJob.Dispose` now closes the log file (it stayed locked).
 
 ## Open issues and attempts so far
-- `SolutionInfo.proj` `<Version>` went from 0.3.0.0 back to 0.2.0.0 in `23d529c` (not done by the agent; maybe on
-  purpose to try the update check against v0.3.0): to check before the next release.
-- Remote file managers other than MediaFire never tried with real accounts; remote copies are one file at a time.
+- On Windows conhost returns 0: Task Scheduler always shows success; the GUI shows the real result.
+- Remote file managers other than MediaFire never tried with real accounts (SMB now included); remote copies are one
+  file at a time.
 - pCloud API details are assumptions (`mtime`, case sensitivity, EU server); Nextcloud chunked uploads may be refused
   by some proxies (not tried).
-- "Value cannot be null (password)" on a MediaFire verify (2026-11-26) disappeared after recreating the job; probable
-  cause, not proven: a GUI screen test overwrote `settings.json`/`secrets` while the user's GUI was open.
-- Backups made before the fixes: wrong `RelativePath` for relative source paths (not repairable); modification
-  dates restored shifted by the UTC offset (change detection not affected).
+- "Value cannot be null (password)" (2026-11-26 and 2026-11-28): on 2026-11-28 caused by an agent screen test that
+  deleted the real `%LOCALAPPDATA%\MpbkpuGUI\secrets` from the sandboxed shell; restored from the copy. Likely the same
+  cause on 2026-11-26 (not proven). Rule now in the agent memory: GUI tests with test data run whole from a terminal tab.
+- Once saved by this version, settings.json uses the library type names: older versions cannot read it.
+- Backups made before old fixes: wrong `RelativePath` for relative source paths (not repairable); modification dates
+  restored shifted by the UTC offset (change detection not affected).
 
 ## Next step
-Check the version in `SolutionInfo.proj` and look at the new pages on screen (settings, schedule, verification card,
-export/import).
+Publish and install (`Setup\build.bat`, then Inno Setup), let a scheduled job run on Windows and check in the GUI its
+result and its log (Info lines); then try SMB on a real share (see `TODO.md`).

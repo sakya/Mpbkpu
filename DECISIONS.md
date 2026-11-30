@@ -314,7 +314,7 @@
   result and date of the last run (automatic or by hand), the error of a failed automatic run, its log and the job
   settings (opened scrolled to the schedule card: `JobSettingsPage(job, showSchedule)`). Results are merged when the
   page is shown and while it is visible.
-- **One run per job** (`ScheduledRun.TryLock`): a lock file opened with `FileShare.None` and deleted on close, in any
+- **One run per job** (`JobRuns.TryLock`, also taken by the GUI and by `runJob`): a lock file opened with `FileShare.None` and deleted on close, in any
   process and on every OS (a named mutex is thread-affine, named semaphores are Windows only). A scheduled run of a
   job already running ends at once; a run by hand of a job running by itself is refused with a message.
 
@@ -345,8 +345,8 @@
   databases record the destination of each volume with them), run history cleared, schedules turned off (an encrypted
   backup cannot run by itself before its password is saved again; the user turns the schedule on and the scheduler
   entry is created then), `RememberPassword` off.
-- **Untrusted files**: `$type` names are needed for the job and position types, so a `SerializationBinder` accepts only
-  types of the GUI and library assemblies; any other type, a file with no jobs or a newer `Version` is refused as
+- **Untrusted files**: `$type` names are needed for the job and position types, so `SettingsBinder` accepts only
+  types of the library (and the old GUI names of the same types); any other type, a file with no jobs or a newer `Version` is refused as
   "not a job export".
 
 ## GUI

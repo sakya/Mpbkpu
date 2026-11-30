@@ -9,7 +9,8 @@ Nella chat parla in italiano
 - `Tests/`: NUnit; `Regressions.cs` holds the regression tests of the backup logic.
 
 ## Commands
-- Build: `dotnet build Mpbkpu.sln`
+- Build: `dotnet build Mpbkpu.sln` (the `Tests` project does not reference the GUI: after GUI changes build the
+  solution, not only the tests)
 - Tests (~8 min): `dotnet test Tests/Tests.csproj`
 - The `FileManagers` tests are explicit and need `filemanagers-settings.json` with real credentials: do not run them
   (`--filter "FullyQualifiedName~FileManagers"`) without asking.
