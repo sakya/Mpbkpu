@@ -1,8 +1,7 @@
-using MpbkpuGUI.Abstracts;
 using MpbkpuLib.Jobs;
 using MpbkpuLib.Utility;
 
-namespace MpbkpuGUI.Models;
+namespace MpbkpuLib.Settings;
 
 public class SyncJob : Job
 {

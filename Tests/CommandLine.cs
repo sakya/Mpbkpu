@@ -147,6 +147,19 @@ public class CommandLine
     }
 
     [Test]
+    public void GuiJobCommandIsParsed()
+    {
+        var command = Cli.ForGuiJob(@"C:\Program Files\Mpbkpu\mpbkpu.exe", "My documents", true);
+        Assert.That(command.HasPlaceholders, Is.False);
+        var args = Parse(command.Command);
+        Assert.That(args.Action, Is.EqualTo(Arguments.Actions.RunJob));
+        Assert.That(args.Job, Is.EqualTo("My documents"));
+        Assert.That(args.InteractivePassword, Is.True);
+        Assert.That(args.AlwaysYes, Is.True);
+        Assert.That(args.Validate(), Is.Null);
+    }
+
+    [Test]
     public void SyncCommandIsParsedAsTheSameJob()
     {
         var res = Cli.ForSync("mpbkpu", new SyncDirectoryJobSettings()

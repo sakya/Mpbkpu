@@ -56,6 +56,21 @@ public static class CommandLine
         return builder.ToResult();
     }
 
+    /// <summary>
+    /// The command that runs a job of the GUI with its saved passwords (runjob)
+    /// </summary>
+    /// <param name="executable">The CLI executable</param>
+    /// <param name="job">Name of the job (its id when the name is not unique)</param>
+    /// <param name="askPassword">The encryption password is not saved: asked when the command starts</param>
+    public static Result ForGuiJob(string executable, string job, bool askPassword)
+    {
+        var builder = new Builder(executable, "runJob");
+        builder.Add("-j", job);
+        builder.AddFlag("-i", askPassword);
+        builder.AddFlag("-y", true);
+        return builder.ToResult();
+    }
+
     private static BackupDestination Source(string? path, string? user, string? password, OAuth2Settings? oauth) =>
         new() { Path = path, User = user, Password = password, OauthSettings = oauth };
 

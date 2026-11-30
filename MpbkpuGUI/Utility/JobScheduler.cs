@@ -1,14 +1,13 @@
 using System;
 using System.Diagnostics;
-using MpbkpuGUI.Abstracts;
-using MpbkpuGUI.Models;
+using System.IO;
 
 namespace MpbkpuGUI.Utility;
 
 /// <summary>
 /// Registers the scheduled jobs in the scheduler of the operating system, for the current user (no administrator rights,
 /// no stored password): Windows Task Scheduler, systemd user timers on Linux, launchd agents on macOS. Each entry
-/// starts this program with <see cref="ScheduledRun.Argument"/> and the job id.
+/// runs the job by its id with the CLI (<see cref="Command"/>).
 /// </summary>
 public abstract class JobScheduler
 {
@@ -39,11 +38,20 @@ public abstract class JobScheduler
     protected abstract void Register(Job job, JobSchedule schedule);
 
     /// <summary>
-    /// The command line started by the scheduler
+    /// The command started by the scheduler, program first: the CLI next to the GUI (installer) runs the job with
+    /// "runJob -j id -y"; on Windows through "conhost --headless", so no console window opens while the user works.
+    /// Without the CLI (development builds) this program runs it without a window (<see cref="ScheduledRun.Argument"/>).
     /// </summary>
-    protected static string Executable => Environment.ProcessPath!;
-
-    protected static string[] Arguments(Job job) => [ScheduledRun.Argument, job.Id];
+    protected static string[] Command(Job job)
+    {
+        var cli = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "mpbkpu.exe" : "mpbkpu");
+        if (!File.Exists(cli))
+            return [Environment.ProcessPath!, ScheduledRun.Argument, job.Id];
+        string[] runJob = [cli, "runJob", "-j", job.Id, "-y"];
+        return OperatingSystem.IsWindows()
+            ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "conhost.exe"), "--headless", .. runJob]
+            : runJob;
+    }
 
     /// <summary>
     /// Run a command of the operating system and wait for it

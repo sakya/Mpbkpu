@@ -6,11 +6,18 @@ namespace Mpbkpu.Actions;
 public class BackupAction : BaseAction
 {
     private Arguments? _pArgs;
+    private readonly BackupJobSettings? _settings;
+
+    /// <param name="settings">The settings of the job (a job of the GUI); null to take them from the arguments</param>
+    public BackupAction(BackupJobSettings? settings = null)
+    {
+        _settings = settings;
+    }
 
     public override async Task<bool> Run(Arguments pArgs)
     {
         _pArgs = pArgs;
-        var settings = WithCommonSettings(new BackupJobSettings()
+        var settings = WithCommonSettings(_settings ?? new BackupJobSettings()
         {
             BackupType = pArgs.BackupType!.Value,
 
@@ -34,14 +41,14 @@ public class BackupAction : BaseAction
             CompressionLevel = pArgs.CompressionLevel,
         }, pArgs);
 
-        Console.WriteLine($"Type       : { pArgs.BackupType }");
+        Console.WriteLine($"Type       : { settings.BackupType }");
         Console.Write("Compression: ");
-        WriteEnabled(pArgs.CompressionLevel != CompressionLevel.NoCompression);
+        WriteEnabled(settings.CompressionLevel != CompressionLevel.NoCompression);
         Console.Write("Encryption : ");
-        WriteEnabled(!string.IsNullOrEmpty(pArgs.Password));
+        WriteEnabled(!string.IsNullOrEmpty(settings.EncryptPassword));
         Console.Write("Hash check : ");
-        WriteEnabled(!pArgs.SkipHashCheck);
-        Console.WriteLine($"Verify     : { pArgs.Verify }");
+        WriteEnabled(!settings.SkipHashCheck);
+        Console.WriteLine($"Verify     : { settings.Verify }");
         Console.WriteLine();
 
         using var job = new BackupJob(settings);

@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -79,12 +81,12 @@ public partial class JobListItem : UserControl
         chip.IsVisible = schedule is { Enabled: true } && JobScheduler.Current != null;
         if (chip.IsVisible) {
             this.FindControl<TextBlock>("ScheduleText")!.Text = schedule!.Describe(culture);
-            var next = schedule.NextRun(DateTime.Now);
+            var next = schedule!.NextRun(DateTime.Now);
             ToolTip.SetTip(chip, next == null ? null : string.Format(Localizer.Localizer.Instance["NextRun"], next.Value.ToString("f", culture)));
         }
 
         this.FindControl<Button>("LogButton")!.IsVisible =
-            _item is { LastRunAutomatic: true } && File.Exists(ScheduledRun.GetLogFile(_item.Id));
+            _item is { LastRunAutomatic: true } && File.Exists(JobRuns.GetLogFile(_item.Id));
     }
 
     private async void OnOpenLogClick(object? sender, RoutedEventArgs e)
@@ -99,25 +101,51 @@ public partial class JobListItem : UserControl
     }
 
     /// <summary>
+    /// The CLI executable: the installer puts it next to the GUI; otherwise rely on the PATH
+    /// </summary>
+    private static string CliExecutable
+    {
+        get
+        {
+            var executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "mpbkpu.exe" : "mpbkpu");
+            return File.Exists(executable) ? executable : "mpbkpu";
+        }
+    }
+
+    /// <summary>
     /// Copy to the clipboard the CLI command that runs the job, without secrets
     /// </summary>
     private async void OnCopyCommandClick(object? sender, RoutedEventArgs e)
     {
-        if (_item == null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        if (_item == null)
             return;
+        await CopyCommand(_item.GetCommandLine(CliExecutable), _item is BackupJob { Encrypted: true });
+    }
 
-        // The installer puts the CLI next to the GUI; otherwise rely on the PATH
-        var executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "mpbkpu.exe" : "mpbkpu");
-        if (!File.Exists(executable))
-            executable = "mpbkpu";
-        var res = _item.GetCommandLine(executable);
-        await clipboard.SetTextAsync(res.Command);
+    /// <summary>
+    /// Copy to the clipboard the CLI command that runs this job of the GUI with its saved passwords
+    /// </summary>
+    private async void OnCopyRunJobCommandClick(object? sender, RoutedEventArgs e)
+    {
+        if (_item == null)
+            return;
+        // The name when it identifies the job, else its id
+        var unique = App.Settings!.Jobs.Count(j => string.Equals(j.Name, _item.Name, StringComparison.CurrentCultureIgnoreCase)) == 1;
+        var askPassword = _item is BackupJob { Encrypted: true, HasSavedPassword: false };
+        await CopyCommand(MpbkpuLib.Utility.CommandLine.ForGuiJob(CliExecutable, unique ? _item.Name! : _item.Id, askPassword), askPassword);
+    }
+
+    private async Task CopyCommand(MpbkpuLib.Utility.CommandLine.Result command, bool asksPassword)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            return;
+        await clipboard.SetTextAsync(command.Command);
 
         var localizer = Localizer.Localizer.Instance;
         var message = localizer["CommandCopied"];
-        if (_item is BackupJob { Encrypted: true })
+        if (asksPassword)
             message += $"\n{localizer["CommandEncryptionPassword"]}";
-        if (res.HasPlaceholders)
+        if (command.HasPlaceholders)
             message += $"\n{string.Format(localizer["CommandPlaceholders"], MpbkpuLib.Utility.CommandLine.PasswordPlaceholder)}";
         await MessageDialog.ShowMessage(App.GetMainWindow(), message, MessageDialog.Icons.Info);
     }

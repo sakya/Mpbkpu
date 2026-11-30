@@ -2,7 +2,8 @@
 Nella chat parla in italiano
 
 ## Structure
-- `MpbkpuLib/`: logic (jobs in `Jobs/`, file managers in `FileManagers/`, EF Core SQLite database in `BackupFile.cs`).
+- `MpbkpuLib/`: logic (jobs in `Jobs/`, file managers in `FileManagers/`, EF Core SQLite database in `BackupFile.cs`,
+  jobs and settings of the GUI in `Settings/`, shared with the CLI `runJob`).
 - `Mpbkpu/`: CLI (`Arguments.cs`, `Actions/`).
 - `MpbkpuGUI/`: Avalonia 12 + AvaloniaSingleWindow GUI (pages in `Pages/`, theme in `App.axaml`, texts in `Assets/i18n/`).
 - `Tests/`: NUnit; `Regressions.cs` holds the regression tests of the backup logic.

@@ -40,7 +40,7 @@ public abstract class BaseJob : IDisposable
     #endregion
 
     #region private members
-    private readonly StreamWriter? _logWriter;
+    private StreamWriter? _logWriter;
     private readonly object _logLock = new();
     /// <summary>
     /// The destination of the synchronization
@@ -178,6 +178,11 @@ public abstract class BaseJob : IDisposable
     {
         BackupFm?.Dispose();
         BackupDestinations?.Dispose();
+        // The log file stays locked until it is closed; later log lines go to the console only
+        lock (_logLock) {
+            _logWriter?.Dispose();
+            _logWriter = null;
+        }
     }
 
     /// <summary>

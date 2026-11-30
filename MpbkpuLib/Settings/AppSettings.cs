@@ -2,14 +2,37 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using MpbkpuGUI.Abstracts;
 using MpbkpuLib.Utility;
 using Newtonsoft.Json;
 
-namespace MpbkpuGUI.Models;
+namespace MpbkpuLib.Settings;
 
+/// <summary>
+/// The settings of the GUI: its options and the jobs, whose secrets are in the OS secure storage next to the file.
+/// The CLI reads them to run a job of the GUI (never writes them).
+/// </summary>
 public class AppSettings
 {
+    /// <summary>
+    /// Folder of the settings, secrets, logs and results of the GUI
+    /// </summary>
+    public static string DefaultFolder { get; internal set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MpbkpuGUI");
+
+    public static string DefaultFile => Path.Combine(DefaultFolder, "settings.json");
+
+    /// <summary>
+    /// Serializer settings of settings.json and of the job exports: type names are written, and read only for the
+    /// types of the library (<see cref="SettingsBinder"/>)
+    /// </summary>
+    public static JsonSerializerSettings SerializerSettings(bool indented = false) => new()
+    {
+        TypeNameHandling = TypeNameHandling.Objects,
+        SerializationBinder = new SettingsBinder(),
+        NullValueHandling = NullValueHandling.Ignore,
+        Formatting = indented ? Formatting.Indented : Formatting.None
+    };
+
     public enum ThemeModes
     {
         /// <summary>
@@ -53,8 +76,7 @@ public class AppSettings
     {
         await using var fs = new FileStream(fileName, FileMode.Open, FileAccess.Read);
         using var sr = new StreamReader(fs);
-        var settings = new JsonSerializerSettings() { TypeNameHandling = TypeNameHandling.Objects };
-        var res = JsonConvert.DeserializeObject<AppSettings>(await sr.ReadToEndAsync(), settings);
+        var res = JsonConvert.DeserializeObject<AppSettings>(await sr.ReadToEndAsync(), SerializerSettings());
         if (res == null)
             return null;
 
@@ -100,13 +122,7 @@ public class AppSettings
 
         await using var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write);
         await using var sw = new StreamWriter(fs);
-        var settings = new JsonSerializerSettings()
-        {
-            TypeNameHandling = TypeNameHandling.Objects,
-            NullValueHandling = NullValueHandling.Ignore,
-            Formatting = Formatting.Indented
-        };
-        await sw.WriteAsync(JsonConvert.SerializeObject(this, settings));
+        await sw.WriteAsync(JsonConvert.SerializeObject(this, SerializerSettings(true)));
     }
 
     private static SecretStore GetSecretStore(string settingsFileName)

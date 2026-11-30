@@ -100,6 +100,8 @@
   "Theme_Light": "Chiaro",
   "Theme_Dark": "Scuro",
   "CopyCommand": "Copia comando",
+  "CopyRunJobCommand": "Comando di questo job (password salvate)",
+  "CopyFullCommand": "Comando completo (password da inserire)",
   "CommandCopied": "Il comando che esegue questo job da riga di comando è stato copiato negli appunti.",
   "CommandEncryptionPassword": "La password di cifratura viene chiesta all'avvio del comando.",
   "CommandPlaceholders": "Sostituisci {0} con le password prima di eseguirlo.",

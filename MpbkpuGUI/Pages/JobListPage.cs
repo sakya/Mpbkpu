@@ -33,7 +33,7 @@ public partial class JobListPage : BasePage
 
         // Results of automatic runs written while the window is open; merged only while the list is shown, so a
         // job being edited in another page is not changed under it (merged when coming back)
-        _resultsWatcher = ScheduledRun.WatchResults(() => Dispatcher.UIThread.Post(() =>
+        _resultsWatcher = JobRuns.WatchResults(() => Dispatcher.UIThread.Post(() =>
         {
             if (IsEffectivelyVisible)
                 _ = MergeScheduledResults();
@@ -103,7 +103,7 @@ public partial class JobListPage : BasePage
                     MessageDialog.Icons.Error);
                 return;
             }
-            ScheduledRun.DeleteFiles(job.Id);
+            JobRuns.DeleteFiles(job.Id);
             App.Settings!.Jobs.Remove(job);
             await App.Settings.Save(App.SettingFile!);
             SetJobList();
@@ -201,7 +201,7 @@ public partial class JobListPage : BasePage
             .Select(j =>
             {
                 var next = j.Schedule!.NextRun(now);
-                var result = j.LastRunAutomatic ? ScheduledRun.ReadResult(j.Id) : null;
+                var result = j.LastRunAutomatic ? JobRuns.ReadResult(j.Id) : null;
                 var failed = j.LastResult is not (null or Backup.Results.Completed or Backup.Results.CompletedWithWarnings);
                 return new ScheduledJobRow()
                 {
@@ -213,7 +213,7 @@ public partial class JobListPage : BasePage
                         $"{localizer["LastRunLabel"]}: {j.LastRun.Value.ToString("g", culture)} " +
                         $"({localizer[j.LastRunAutomatic ? "RunAutomatic" : "RunByHand"]})",
                     ErrorText = failed ? result?.GetErrorText() : null,
-                    HasLog = j.LastRunAutomatic && System.IO.File.Exists(ScheduledRun.GetLogFile(j.Id))
+                    HasLog = j.LastRunAutomatic && System.IO.File.Exists(JobRuns.GetLogFile(j.Id))
                 };
             })
             .OrderBy(r => r.Job.Schedule!.NextRun(now) ?? DateTime.MaxValue)

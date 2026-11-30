@@ -62,7 +62,7 @@ public class LaunchAgent : JobScheduler
                 new XElement("dict",
                     new XElement("key", "Label"), new XElement("string", Label(job.Id)),
                     new XElement("key", "ProgramArguments"),
-                    new XElement("array", new[] { Executable }.Concat(Arguments(job)).Select(a => new XElement("string", a))),
+                    new XElement("array", Command(job).Select(a => new XElement("string", a))),
                     new XElement("key", "StartCalendarInterval"), new XElement("array", intervals))));
     }
 }

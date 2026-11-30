@@ -12,7 +12,7 @@ using MpbkpuGUI.Models;
 using MpbkpuLib.Abstracts;
 using MpbkpuLib.DataModel;
 using MpbkpuLib.Jobs;
-using BackupJob = MpbkpuGUI.Models.BackupJob;
+using BackupJob = MpbkpuLib.Settings.BackupJob;
 
 namespace MpbkpuGUI.Pages;
 

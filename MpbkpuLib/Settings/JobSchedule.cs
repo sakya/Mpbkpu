@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json;
 
-namespace MpbkpuGUI.Models;
+namespace MpbkpuLib.Settings;
 
 /// <summary>
-/// When a job runs by itself (Windows Task Scheduler, see Utility/TaskScheduler)
+/// When a job runs by itself (the scheduler of the operating system, see the JobScheduler of the GUI)
 /// </summary>
 public class JobSchedule
 {
@@ -42,17 +42,5 @@ public class JobSchedule
                 return run;
         }
         return null;
-    }
-
-    /// <summary>
-    /// "Every day 21:00", "Mon, Wed, Fri 21:00"
-    /// </summary>
-    public string Describe(CultureInfo culture)
-    {
-        var time = DateTime.Today.Add(Time).ToString("t", culture);
-        if (Days.Count == 7)
-            return $"{Localizer.Localizer.Instance["EveryDay"]} {time}";
-        var days = WeekDays.Where(Days.Contains).Select(d => culture.DateTimeFormat.GetAbbreviatedDayName(d));
-        return $"{string.Join(", ", days)} {time}";
     }
 }

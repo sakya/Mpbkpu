@@ -6,7 +6,7 @@ using MpbkpuLib.Jobs;
 using MpbkpuLib.Interfaces;
 using Newtonsoft.Json;
 
-namespace MpbkpuGUI.Abstracts;
+namespace MpbkpuLib.Settings;
 
 public abstract class Job
 {
@@ -237,13 +237,13 @@ public abstract class Job
     public DateTime? LastRun { get; set; }
     public MpbkpuLib.DataModel.Backup.Results? LastResult { get; set; }
     /// <summary>
-    /// The last run was started by the schedule (its log is <see cref="Utility.ScheduledRun.GetLogFile"/>)
+    /// The last run was not started from the GUI: by the schedule or by the CLI (its log is <see cref="JobRuns.GetLogFile"/>)
     /// </summary>
     public bool LastRunAutomatic { get; set; }
     /// <summary>
     /// Automatic runs (null: run by hand only)
     /// </summary>
-    public Models.JobSchedule? Schedule { get; set; }
+    public JobSchedule? Schedule { get; set; }
 
     /// <summary>
     /// Every destination of the job
@@ -265,17 +265,6 @@ public abstract class Job
     public List<BackupDestination> GetBackupDestinations()
     {
         return Destinations.Select(d => d.ToBackupDestination()).ToList();
-    }
-
-    /// <summary>
-    /// "source → destination", with the number of the other destinations
-    /// </summary>
-    public string GetPathsText()
-    {
-        var res = $"{Source?.FullPath}  →  {Destination?.FullPath}";
-        if (Destinations.Count > 1)
-            res += $"  {string.Format(Localizer.Localizer.Instance["MoreDestinationsCount"], Destinations.Count - 1)}";
-        return res;
     }
 
     /// <summary>

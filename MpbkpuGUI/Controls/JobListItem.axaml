@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:i18n="clr-namespace:MpbkpuGUI.Localizer"
-             xmlns:models="clr-namespace:MpbkpuGUI.Abstracts"
+             xmlns:models="clr-namespace:MpbkpuLib.Settings;assembly=mpbkpuLib"
              xmlns:converters="clr-namespace:MpbkpuGUI.Converters"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="120"
              x:Class="MpbkpuGUI.Controls.JobListItem">
@@ -84,8 +84,15 @@
                         IsVisible="{Binding ., Converter={StaticResource IsBackupJobConverter}}">
                     <mi:MaterialIcon Kind="History" />
                 </Button>
-                <Button Classes="icon" Click="OnCopyCommandClick" ToolTip.Tip="{i18n:Localize CopyCommand}" AutomationProperties.Name="{i18n:Localize CopyCommand}">
+                <!-- The command of the job with its saved passwords (runjob), or the whole command without secrets -->
+                <Button Classes="icon" ToolTip.Tip="{i18n:Localize CopyCommand}" AutomationProperties.Name="{i18n:Localize CopyCommand}">
                     <mi:MaterialIcon Kind="Console" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="{i18n:Localize CopyRunJobCommand}" Click="OnCopyRunJobCommandClick" />
+                            <MenuItem Header="{i18n:Localize CopyFullCommand}" Click="OnCopyCommandClick" />
+                        </MenuFlyout>
+                    </Button.Flyout>
                 </Button>
                 <Button Classes="icon" Click="OnSettingsClick" ToolTip.Tip="{i18n:Localize Settings}" AutomationProperties.Name="{i18n:Localize Settings}">
                     <mi:MaterialIcon Kind="Tune" />

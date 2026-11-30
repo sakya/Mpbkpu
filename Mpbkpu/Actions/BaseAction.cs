@@ -14,6 +14,10 @@ public abstract class BaseAction : IAction
     public DateTime? Started { get; set; }
     public DateTime? Completed { get; set; }
     public long? Bytes { get; set; }
+    /// <summary>
+    /// The result of the job, null when it failed with an exception or did not run
+    /// </summary>
+    public BaseJobResult? Result { get; private set; }
 
     public abstract Task<bool> Run(Arguments pArgs);
 
@@ -65,6 +69,7 @@ public abstract class BaseAction : IAction
             }
         }
 
+        Result = res;
         Started = res?.Started;
         Completed = res?.Completed;
         Bytes = res?.Bytes;

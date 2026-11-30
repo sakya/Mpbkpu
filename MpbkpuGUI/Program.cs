@@ -1,6 +1,7 @@
 using Avalonia;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MpbkpuGUI.Models;
@@ -36,7 +37,7 @@ namespace MpbkpuGUI
         {
             // settings.json belongs to the GUI, which may be open: never written here
             var settings = await LoadSettings();
-            return settings == null ? 2 : await Utility.ScheduledRun.Run(settings, jobId);
+            return settings == null ? 2 : await JobRuns.Run(settings, jobId);
         }
 
         /// <summary>
@@ -44,10 +45,10 @@ namespace MpbkpuGUI
         /// </summary>
         private static async Task<AppSettings?> LoadSettings()
         {
-            App.LocalPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MpbkpuGUI");
+            App.LocalPath = AppSettings.DefaultFolder;
             if (!Directory.Exists(App.LocalPath))
                 Directory.CreateDirectory(App.LocalPath);
-            App.SettingFile = Path.Combine(App.LocalPath, "settings.json");
+            App.SettingFile = AppSettings.DefaultFile;
             var res = File.Exists(App.SettingFile) ? await AppSettings.Load(App.SettingFile) : null;
             MpbkpuLib.Utility.ErrorReporting.Enabled = res?.SendErrorReports ?? true;
             return res;
@@ -87,6 +88,22 @@ namespace MpbkpuGUI
             } else if (App.Settings.HasLegacySecrets) {
                 // Move the plain-text secrets of older versions to the secret store
                 await App.Settings.Save(App.SettingFile!);
+            }
+
+            // The scheduler entries follow the current executables (entries of older versions start the GUI, an update
+            // may move the program): written again in the background, failures are reported when a job is saved
+            var scheduled = App.Settings.Jobs.Where(j => j.Schedule is { Enabled: true }).ToList();
+            if (scheduled.Count > 0 && Utility.JobScheduler.Current is { } scheduler) {
+                _ = Task.Run(() =>
+                {
+                    foreach (var job in scheduled) {
+                        try {
+                            scheduler.Apply(job);
+                        } catch (Exception) {
+                            // ignored
+                        }
+                    }
+                });
             }
 
             Localizer.Localizer.Instance.LoadLanguage(App.Settings.Language);

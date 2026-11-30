@@ -17,7 +17,7 @@ using MpbkpuLib.Abstracts;
 using MpbkpuLib.DataModel;
 using MpbkpuLib.FileManagers;
 using MpbkpuLib.Jobs;
-using BackupJob = MpbkpuGUI.Models.BackupJob;
+using BackupJob = MpbkpuLib.Settings.BackupJob;
 
 namespace MpbkpuGUI.Pages;
 
@@ -103,7 +103,7 @@ public partial class JobRunningPage : BasePage
     private async void DoWork()
     {
         // The same job may be running by itself (schedule)
-        using var jobLock = ScheduledRun.TryLock(_job.Id);
+        using var jobLock = JobRuns.TryLock(_job.Id);
         if (jobLock == null) {
             Dispatcher.UIThread.Post(async () =>
             {

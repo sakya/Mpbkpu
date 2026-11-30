@@ -37,6 +37,7 @@ public static class Program
         Console.WriteLine("mpbkpu list -b /mnt/backup/ -p PWD");
         Console.WriteLine("mpbkpu verify -b /mnt/backup/ -g GUID -p PWD");
         Console.WriteLine("mpbkpu restore -b /mnt/backup/ -d /home/user/ -g GUID -p PWD");
+        Console.WriteLine("mpbkpu runjob -j \"My documents\" -y   (a job of the GUI, with its saved passwords)");
         Console.WriteLine();
         Console.WriteLine($"Exit codes: {Success} success (also with warnings), {Failed} error, {Cancelled} cancelled, " +
                           $"{InvalidArguments} invalid arguments");
@@ -109,6 +110,7 @@ public static class Program
             Arguments.Actions.Restore => new RestoreAction(),
             Arguments.Actions.Verify => new VerifyAction(),
             Arguments.Actions.SyncDirectory => new SyncAction(),
+            Arguments.Actions.RunJob => new RunJobAction(),
             _ => null
         };
 

@@ -26,11 +26,19 @@ public class Arguments : IOptions
         [Description("Verify a backup")]
         Verify,
         [Description("Sync a destination directory to a source directory")]
-        SyncDirectory
+        SyncDirectory,
+        [Description("Run a job of the GUI with its settings and saved passwords")]
+        RunJob
     }
 
     [Option("action", Verb = true, Required = true)]
     public Actions? Action { get; set; }
+
+    [Option("job", ShortName = 'j',
+        Required = true,
+        Description = "Name or id of the job of the GUI",
+        OnlyForVerbs = "RunJob")]
+    public string? Job { get; set; }
 
     #region source
     [Option("source", ShortName = 's',
@@ -275,12 +283,12 @@ public class Arguments : IOptions
 
     [Option("password", ShortName = 'p',
         MutuallyExclusive = "password",
-        OnlyForVerbs = "Backup;Restore;List;ListContent;Delete;Verify",
-        Description = "Password to encrypt/decrypt a backup")]
+        OnlyForVerbs = "Backup;Restore;List;ListContent;Delete;Verify;RunJob",
+        Description = "Password to encrypt/decrypt a backup (RunJob: when the GUI does not remember it)")]
     public string? Password { get; set; }
     [Option("interactive", ShortName = 'i',
         MutuallyExclusive = "password",
-        OnlyForVerbs = "Backup;Restore;List;ListContent;Delete;Verify",
+        OnlyForVerbs = "Backup;Restore;List;ListContent;Delete;Verify;RunJob",
         Description = "Ask for encrypt/decrypt password")]
     public bool InteractivePassword { get; set; }
 

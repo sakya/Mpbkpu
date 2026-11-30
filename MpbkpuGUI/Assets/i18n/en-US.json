@@ -100,6 +100,8 @@
   "Theme_Light": "Light",
   "Theme_Dark": "Dark",
   "CopyCommand": "Copy command",
+  "CopyRunJobCommand": "Command of this job (saved passwords)",
+  "CopyFullCommand": "Full command (passwords to enter)",
   "CommandCopied": "The command that runs this job from the command line has been copied to the clipboard.",
   "CommandEncryptionPassword": "The encryption password is asked when the command starts.",
   "CommandPlaceholders": "Replace {0} with the passwords before running it.",

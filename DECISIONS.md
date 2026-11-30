@@ -283,10 +283,26 @@
   `Days` is deserialized with `ObjectCreationHandling.Replace` (Newtonsoft would add the saved days to the default
   ones). The scheduler entry is written when the job is saved (before the settings: a failure keeps the page open) and
   removed when the job is deleted; the uninstaller removes the Windows tasks.
-- **The entry starts the GUI executable without a window** (`mpbkpugui --run-job {id}`, `Utility/ScheduledRun`), not
-  the CLI: the job, its credentials and the saved encryption password come from the GUI settings and the secret store
-  of the user, so no secret ends up in the scheduler. An encrypted backup can be scheduled only with its password saved
-  (asked when the schedule is saved). No confirmation handler: like the CLI with `-y`.
+- **The entry runs the CLI** (`mpbkpu runJob -j {id} -y`, `JobScheduler.Command`, since 2026-11-30; before, the GUI
+  executable without a window, `mpbkpugui --run-job {id}`, still supported for old entries and used when the CLI is not
+  next to the GUI, as in development builds). The job, its credentials and the saved encryption password come from the
+  GUI settings and the secret store of the user, so no secret ends up in the scheduler. On Windows the CLI is started by
+  `conhost.exe --headless` (the user's choice): a console program would open a window for the whole run. conhost
+  returns 0, so Task Scheduler always shows success; the result the GUI reads is the one that counts. The GUI writes
+  the entries of the scheduled jobs again at startup (in the background), so they follow the current executables.
+  An encrypted backup can be scheduled only with its password saved (asked when the schedule is saved); `runJob`
+  writes a result also when a password or a secret is missing, so the GUI reports it.
+- **Jobs of the GUI in the library** (`MpbkpuLib/Settings`, 2026-11-30): `Job`, `BackupJob`, `SyncJob`, `JobSchedule`,
+  `AppSettings` (settings.json + secrets) and `JobRuns` (lock per job, result and log of the runs outside the GUI,
+  headless run) moved from the GUI, so the CLI can run them. Localized texts stay in the GUI (`Utility/JobTexts`,
+  `ScheduledRun.GetErrorText`). settings.json keeps type names: `SettingsBinder` reads the old ones
+  (`MpbkpuGUI.Models.*, mpbkpugui`) as the new ones and refuses types outside the library (also for job exports).
+  Once saved by this version, settings.json is no longer readable by older versions.
+- **CLI `runJob -j <name or id>`** (`RunJobAction`): runs a job of the GUI with its settings and saved passwords, read
+  from settings.json and the secret store (never written), with the console output and exit codes of backup and sync
+  (`BackupAction`/`SyncAction` take prebuilt settings). `-p`/`-i` give an encryption password not saved (or override
+  the saved one). It takes the job lock and writes the result like a scheduled run, so the GUI shows it ("automatic",
+  with its log unless `--log` is given). The GUI "Copy command" offers this command beside the full one.
 - **Results**: settings.json belongs to the GUI, which may be open, so a scheduled run writes only
   `%LOCALAPPDATA%\MpbkpuGUI\scheduled\{id}.json` (written aside and renamed) and the log `logs\{id}.log` (last run
   only). The job list merges the results newer than `LastRun` (`LastRunAutomatic`, "Automatic" button that opens the

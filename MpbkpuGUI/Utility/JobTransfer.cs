@@ -23,32 +23,8 @@ public static class JobTransfer
         public List<Job> Jobs { get; set; } = new();
     }
 
-    /// <summary>
-    /// The file may come from anybody: only types of this program and of the library can be created
-    /// </summary>
-    private class OwnTypesBinder : DefaultSerializationBinder
-    {
-        private static readonly HashSet<string?> Allowed =
-        [
-            typeof(Job).Assembly.GetName().Name,
-            typeof(MpbkpuLib.Abstracts.BaseJob).Assembly.GetName().Name
-        ];
-
-        public override Type BindToType(string? assemblyName, string typeName)
-        {
-            if (!Allowed.Contains(assemblyName))
-                throw new JsonSerializationException($"Type not allowed: {typeName}, {assemblyName}");
-            return base.BindToType(assemblyName, typeName);
-        }
-    }
-
-    private static JsonSerializerSettings SerializerSettings => new()
-    {
-        TypeNameHandling = TypeNameHandling.Objects,
-        SerializationBinder = new OwnTypesBinder(),
-        NullValueHandling = NullValueHandling.Ignore,
-        Formatting = Formatting.Indented
-    };
+    // The file may come from anybody: only types of the library are created (SettingsBinder)
+    private static JsonSerializerSettings SerializerSettings => AppSettings.SerializerSettings(true);
 
     /// <summary>
     /// The jobs as the content of an export file, without secrets

@@ -1,12 +1,11 @@
 using System.Collections.Generic;
 using System.IO.Compression;
 using Newtonsoft.Json;
-using MpbkpuGUI.Abstracts;
 using MpbkpuLib.DataModel;
 using MpbkpuLib.Jobs;
 using MpbkpuLib.Utility;
 
-namespace MpbkpuGUI.Models;
+namespace MpbkpuLib.Settings;
 
 public class BackupJob : Job
 {

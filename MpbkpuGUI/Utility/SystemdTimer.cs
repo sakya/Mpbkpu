@@ -31,7 +31,7 @@ public class SystemdTimer : JobScheduler
         Directory.CreateDirectory(UnitFolder);
         var name = UnitName(job.Id);
         var description = Escape($"Mpbkpu: {job.Name}");
-        var command = string.Join(' ', new[] { Executable }.Concat(Arguments(job)).Select(Quote));
+        var command = string.Join(' ', Command(job).Select(Quote));
         File.WriteAllText(Path.Combine(UnitFolder, $"{name}.service"),
             $"[Unit]\nDescription={description}\n\n[Service]\nType=oneshot\nExecStart={command}\n");
         var days = string.Join(',', JobSchedule.WeekDays.Where(schedule.Days.Contains).Select(d => d.ToString()[..3]));

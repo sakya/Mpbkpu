@@ -36,4 +36,3 @@
 - [ ] SMB on SMBLibrary (2026-11-30): try with a real share (backup with compression, sync, restore, verify, free
   space, hidden items, rename); check SMB 3 encryption with servers that require it.
 - [ ] Local file systems cannot log: skipped links are not reported in the job log.
-- [ ] CLI: the encryption password cannot be remembered (GUI only).

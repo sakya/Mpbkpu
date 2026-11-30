@@ -39,6 +39,7 @@ public class WindowsTask : JobScheduler
         XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
         // Any past date: only the time of the day matters
         var start = new DateTime(2026, 1, 1).Add(schedule.Time).ToString("yyyy-MM-ddTHH:mm:ss");
+        var command = Command(job);
         var task = new XElement(ns + "Task", new XAttribute("version", "1.2"),
             new XElement(ns + "RegistrationInfo",
                 new XElement(ns + "Description", $"Mpbkpu: {job.Name}")),
@@ -64,8 +65,9 @@ public class WindowsTask : JobScheduler
                 new XElement(ns + "Enabled", "true")),
             new XElement(ns + "Actions", new XAttribute("Context", "Author"),
                 new XElement(ns + "Exec",
-                    new XElement(ns + "Command", Executable),
-                    new XElement(ns + "Arguments", string.Join(' ', Arguments(job))))));
+                    new XElement(ns + "Command", command[0]),
+                    // The CLI path may contain spaces (Program Files)
+                    new XElement(ns + "Arguments", string.Join(' ', command.Skip(1).Select(a => a.Contains(' ') ? $"\"{a}\"" : a))))));
         return new XDeclaration("1.0", "UTF-16", null) + Environment.NewLine + task;
     }
 }

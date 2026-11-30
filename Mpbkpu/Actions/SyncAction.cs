@@ -5,12 +5,38 @@ namespace Mpbkpu.Actions;
 public class SyncAction : BaseAction
 {
     private Arguments? _pArgs;
+    private readonly SyncDirectoryJobSettings? _settings;
+
+    /// <param name="settings">The settings of the job (a job of the GUI); null to take them from the arguments</param>
+    public SyncAction(SyncDirectoryJobSettings? settings = null)
+    {
+        _settings = settings;
+    }
 
     public override async Task<bool> Run(Arguments pArgs)
     {
         _pArgs = pArgs;
+        var settings = WithCommonSettings(_settings ?? CreateSettings(pArgs), pArgs);
+
+        Console.Write("Hash check : ");
+        WriteEnabled(!settings.SkipHashCheck);
+        Console.WriteLine();
+
+        using var job = new SyncDirectoryJob(settings);
+        job.Step += OnStep;
+        job.CopyBackup += OnCopyBackup;
+        job.ConfirmBackup += OnConfirm;
+        job.DeleteProgress += OnDeleteProgress;
+        job.FileProgress += OnFileProgress;
+        job.Progress += OnProgress;
+        return Succeeded(await RunJob(job));
+    }
+
+    #region private operations
+    private static SyncDirectoryJobSettings CreateSettings(Arguments pArgs)
+    {
         var destination = pArgs.GetSingleDestination();
-        var settings = WithCommonSettings(new SyncDirectoryJobSettings()
+        return new SyncDirectoryJobSettings()
         {
             Source = pArgs.SourcePath,
             SourceUser = pArgs.SourceUser,
@@ -27,23 +53,9 @@ public class SyncAction : BaseAction
 
             Exclude = pArgs.Exclude,
             RetryOnError = pArgs.RetryOnError ?? 3,
-        }, pArgs);
-
-        Console.Write("Hash check : ");
-        WriteEnabled(!pArgs.SkipHashCheck);
-        Console.WriteLine();
-
-        using var job = new SyncDirectoryJob(settings);
-        job.Step += OnStep;
-        job.CopyBackup += OnCopyBackup;
-        job.ConfirmBackup += OnConfirm;
-        job.DeleteProgress += OnDeleteProgress;
-        job.FileProgress += OnFileProgress;
-        job.Progress += OnProgress;
-        return Succeeded(await RunJob(job));
+        };
     }
 
-    #region private operations
     private void OnStep(object sender, SyncDirectoryJob.Steps step)
     {
         if (step == SyncDirectoryJob.Steps.ReadSource)
