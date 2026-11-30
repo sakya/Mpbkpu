@@ -309,6 +309,17 @@ public class Utilities
     }
 
     [Test]
+    public void SmbPathsAreSplitIntoShareAndPath()
+    {
+        using var smb = new MpbkpuLib.FileManagers.Smb(string.Empty, "john", "secret", "nas");
+        Assert.That(smb.GetLocation("smb://nas/share/a/b.txt"), Is.EqualTo(new MpbkpuLib.FileManagers.Smb.Location("share", "a\\b.txt")));
+        Assert.That(smb.GetLocation("smb://nas/share/"), Is.EqualTo(new MpbkpuLib.FileManagers.Smb.Location("share", string.Empty)));
+        Assert.That(smb.GetLocation("smb://nas/"), Is.EqualTo(new MpbkpuLib.FileManagers.Smb.Location(string.Empty, string.Empty)));
+        // Files are written in blocks: the size of a compressed file is not needed
+        Assert.That(smb.SupportCompression, Is.True);
+    }
+
+    [Test]
     public void SmbAddressesAreParsed()
     {
         using var gui = (MpbkpuLib.FileManagers.Smb)MpbkpuLib.FileManagers.FileManagerFactory.GetFileManager(

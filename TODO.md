@@ -24,8 +24,6 @@
 ## Fixes and improvements
 - [ ] CmdLineArgsParser (own package, github.com/sakya/CmdLineArgsParser) drops repeated values of a list option
   (`-e a -e a`, `--destinationUser bob --destinationUser bob`); the CLI works around it with `N=value`.
-- [ ] CLI: `--exclude` is accepted by restore but `RestoreJob` has no `Exclude`.
-- [ ] Restore: no free space check before writing (backup and sync have one).
 - [ ] Compression to Dropbox and Nextcloud (uploads of unknown size): try a compressed backup and restore with real
   accounts; Nextcloud behind some proxies may refuse chunked transfer encoding.
 - [ ] pCloud: try with a real account and a registered app (backup, sync, history, restore, verify); check that
@@ -34,10 +32,8 @@
   "pcloud://account/MpbkpuTest"` and `OAuth2Settings` (`AppId`, `AppSecret`, `RedirectUrl`).
 - [ ] Try with real accounts the service options added on 2026-11-27 (FTP `?tls=required` and `?fingerprint=`,
   SFTP key passphrase and `?hostkey=`, MEGA modification date on upload and 2FA code, MediaFire session renewal).
-- [ ] MediaFire: no modification date in the API (cannot be fixed); `IsCaseSensitive` probably wrong (unused, not
-  verifiable without an account).
-- [ ] SMB (EzSmb limits): a new connection per operation (slow), no free space, hidden attributes not read; would
-  need another SMB library.
+- [ ] MediaFire: no modification date in the API (cannot be fixed).
+- [ ] SMB on SMBLibrary (2026-11-30): try with a real share (backup with compression, sync, restore, verify, free
+  space, hidden items, rename); check SMB 3 encryption with servers that require it.
 - [ ] Local file systems cannot log: skipped links are not reported in the job log.
-- [ ] `IsCaseSensitive` is never used; `LocalFileSystemLinux` is also used on macOS (case-insensitive by default).
 - [ ] CLI: the encryption password cannot be remembered (GUI only).

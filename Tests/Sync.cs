@@ -110,6 +110,18 @@ public class Sync : BaseTest
     }
 
     [Test]
+    public async Task NamesDifferingOnlyInCaseMatchOnCaseInsensitiveDestination()
+    {
+        Assume.That(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "Needs a case-insensitive local file system");
+        await RunSync();
+        File.Move(Path.Combine(BackupDestination, "file0"), Path.Combine(BackupDestination, "FILE0"));
+
+        var res = await RunSync();
+        Assert.That(res.Result.Result, Is.Null, "Nothing to do: FILE0 is file0");
+        Assert.That(Directory.GetFiles(BackupDestination).Select(Path.GetFileName), Does.Contain("FILE0"));
+    }
+
+    [Test]
     public async Task RefusedConfirmationDeletesNothing()
     {
         var existing = Path.Combine(BackupDestination, "existing");

@@ -2,9 +2,13 @@ using MpbkpuLib.Abstracts;
 
 namespace MpbkpuLib.FileManagers;
 
+/// <summary>
+/// Local file system of Linux and macOS
+/// </summary>
 public class LocalFileSystemLinux : BaseLocalFileSystem
 {
-    public override bool IsCaseSensitive => true;
+    // APFS and HFS+ volumes of macOS are case-insensitive unless formatted otherwise (rare)
+    public override bool IsCaseSensitive => !OperatingSystem.IsMacOS();
 
     public override char PathSeparator => '/';
 

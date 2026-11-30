@@ -94,7 +94,8 @@ public class MediaFire : IFileManager
         _client?.Dispose();
     }
 
-    public bool IsCaseSensitive => true;
+    // MediaFire does not tell apart names that differ only in case (the user's choice, 2026-11-30)
+    public bool IsCaseSensitive => false;
 
     public string GetScheme()
     {

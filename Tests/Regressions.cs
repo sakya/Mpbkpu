@@ -161,6 +161,70 @@ public class Regressions : BaseTest
     }
 
     [Test]
+    public async Task RestoreMatchesNamesDifferingOnlyInCaseOnCaseInsensitiveDestination()
+    {
+        Assume.That(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "Needs a case-insensitive local file system");
+        var guid = await RunBackup(Backup.BackupTypes.Full);
+        await RunRestore(guid);
+        File.Move(Path.Combine(RestoreDestination, "file0"), Path.Combine(RestoreDestination, "FILE0"));
+
+        var confirmed = false;
+        var res = await Restore(guid, confirm: (_, _) =>
+        {
+            confirmed = true;
+            return Task.FromResult(true);
+        });
+        Assert.That(res.Success, Is.True);
+        Assert.That(confirmed, Is.False, "Nothing to delete or restore: FILE0 is file0");
+        Assert.That(Directory.GetFiles(RestoreDestination).Select(Path.GetFileName), Does.Contain("FILE0"));
+    }
+
+    [Test]
+    public async Task RestoreSkipsExcludedItems()
+    {
+        var guid = await RunBackup(Backup.BackupTypes.Full);
+        var kept = Path.Combine(RestoreDestination, "SubDirectory2", "kept");
+        Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+        File.WriteAllText(kept, "kept");
+
+        var res = await Restore(guid, exclude: ["file0", "SubDirectory2"]);
+
+        Assert.That(res.Success, Is.True);
+        Assert.That(File.Exists(Path.Combine(RestoreDestination, "file0")), Is.False, "An excluded file is not restored");
+        Assert.That(File.Exists(kept), Is.True, "An excluded directory of the destination is not deleted");
+        Assert.That(Directory.GetFileSystemEntries(Path.Combine(RestoreDestination, "SubDirectory2")), Has.Length.EqualTo(1),
+            "The content of an excluded directory is not restored");
+        Assert.That(Directory.Exists(Path.Combine(RestoreDestination, "SubDirectory1")), Is.True);
+    }
+
+    [Test]
+    public async Task RestoreConfirmationReportsTheFreeSpace()
+    {
+        var guid = await RunBackup(Backup.BackupTypes.Full);
+        await RunRestore(guid);
+        var originalSize = new FileInfo(Path.Combine(BackupSource, "file0")).Length;
+        CreateFile(Path.Combine(RestoreDestination, "extraFile"), 1000);
+        CreateFile(Path.Combine(RestoreDestination, "file0"), 1024);
+
+        RestoreJob.ConfirmArgs? args = null;
+        var res = await Restore(guid, confirm: (_, e) =>
+        {
+            args = e;
+            return Task.FromResult(true);
+        });
+
+        Assert.That(res.Success, Is.True);
+        Assert.That(args, Is.Not.Null);
+        Assert.That(args!.AvailableBytes, Is.GreaterThan(0), "A local folder reports its space");
+        Assert.That(args.FilesToRestore, Is.EqualTo(1));
+        Assert.That(args.BytesToRestore, Is.EqualTo(originalSize), "The size of the backed up file, not of the replaced one");
+        // The replaced file and the deleted one free their space
+        Assert.That(args.NeededBytes, Is.EqualTo(originalSize - 1024 - 1000));
+        Assert.That(args.NotEnoughSpace, Is.False);
+        AssertSameContent(BackupSource, RestoreDestination);
+    }
+
+    [Test]
     public async Task FailedRestoreKeepsExistingFiles()
     {
         var guid = await RunBackup(Backup.BackupTypes.Full);
@@ -986,7 +1050,7 @@ public class Regressions : BaseTest
     }
 
     private async Task<BaseJobResult> Restore(string guid, string? password = null, string[]? destinations = null,
-        string? relativePath = null)
+        string? relativePath = null, RestoreJob.ConfirmHandler? confirm = null, string[]? exclude = null)
     {
         var job = new RestoreJob(new RestoreJobSettings()
         {
@@ -995,7 +1059,10 @@ public class Regressions : BaseTest
             Destination = RestoreDestination,
             EncryptPassword = password,
             RelativePath = relativePath,
+            Exclude = exclude?.ToList(),
         });
+        if (confirm != null)
+            job.ConfirmRestore += confirm;
         using var cts = new CancellationTokenSource();
         return await job.Run(cts.Token);
     }

@@ -173,4 +173,19 @@ public partial class MessageDialog : BaseDialog
         return await _openedMessageDialog.Show<bool>();
     } // ShowConfirmMessage
 
+    /// <summary>
+    /// The confirmation of a job that writes files (called from the job thread). The job was confirmed before starting:
+    /// ask again only when its destination has not enough free space.
+    /// </summary>
+    /// <param name="textKey">Localized question, formatted with the free and the needed bytes</param>
+    public static async Task<bool> ConfirmSpace(MpbkpuLib.Abstracts.BaseJob.SpaceConfirmArgs e, string textKey = "ConfirmNotEnoughSpace")
+    {
+        if (!e.NotEnoughSpace)
+            return true;
+        var message = string.Format(Localizer.Localizer.Instance[textKey],
+            MpbkpuLib.Utility.String.BytesToString(e.AvailableBytes!.Value), MpbkpuLib.Utility.String.BytesToString(e.NeededBytes));
+        return await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            ShowConfirmMessage(App.GetMainWindow(), message, Icons.Warning));
+    }
+
 }

@@ -23,6 +23,12 @@
 - **Local paths without a drive letter** (relative, UNC) → file system of the current OS.
 - **Passwords are never serialized**: Newtonsoft `[JsonIgnore]` (job settings, `OAuth2Settings.AppSecret`, GUI
   `BackupJob.Password`). Newtonsoft is the serializer used everywhere.
+- **Case of names** (2026-11-30): `IFileManager.PathComparer` (from `IsCaseSensitive`) is the rule with which sync
+  and restore match source and destination items: a case-insensitive destination ("a.txt" for a source "A.txt") is
+  matched ignoring the case, so a name that changed only in case is compared, not deleted and copied again. Two
+  source names that differ only in case go to such a destination once (the first one, with a warning). The local
+  file system of macOS is case-insensitive (`LocalFileSystemLinux` is used on both). Backups compare the source with
+  its own earlier listings, so they keep exact matching.
 - **Folder synchronization** (`SyncDirectoryJob`): source and destination items are matched by relative path with
   '/' as separator (`ToPortablePath`), so different file managers can be compared. Hidden and excluded items are
   skipped on both sides, so they are never deleted from the destination; the content of unreadable source
@@ -74,11 +80,10 @@
 - **Compression on remote destinations** (2026-11-27): a compressed file has an unknown size, so a destination
   supports compression (`IFileManager.SupportCompression`) only if it can upload a stream of unknown length.
   Compressing to a temporary file first was rejected by the user (time and disk space with large files), and
-  compressing twice to measure the size costs as much. Supported: local, FTP, SFTP (streams), Dropbox (upload
+  compressing twice to measure the size costs as much. Supported: local, FTP, SFTP, SMB (streams), Dropbox (upload
   session, the end found by a chunk shorter than 4 MB), Nextcloud (PUT with chunked transfer encoding, to verify on a
   real server). Not supported: OneDrive (Graph wants the total size in every fragment), MEGA and MediaFire (the size
-  is part of the upload protocol), SMB (EzSmb writes streams of known length; it claimed support and failed on the
-  first file), pCloud (rclone does not upload unknown sizes and pCloud refuses chunked encoding). `UploadStream`
+  is part of the upload protocol), pCloud (rclone does not upload unknown sizes and pCloud refuses chunked encoding). `UploadStream`
   takes a null length; such an upload is committed only after `FileSystemStream.EndOfData()`, called by the backup
   after the last byte, so a copy interrupted by an error is cancelled instead of becoming a truncated file. The GUI
   checks the destinations when the job is saved (`Job.Position.SupportsCompression`, read from the file manager).
@@ -93,10 +98,14 @@
 - **OneDrive**: `TokenProvider` asks MSAL for a token on every request (MSAL caches and refreshes it). Items are
   found with `Root.ItemWithPath` (the SDK escapes the path; `Items["root:/path:"]` would be escaped by the URL
   template) or `Items["root"]`, then addressed by id. Deleted items go to the OneDrive recycle bin.
-- **SMB** (EzSmb): `Node.Move` takes a path relative to the parent folder, `Node.Write` writes `stream.Length`
-  bytes reading in order and does not truncate (existing files are deleted first), folders are deleted only when
-  empty (recursion done by `Smb.DeleteDirectory`), `GetList` already skips "."/"..". EzSmb resolves host names
-  to IP addresses, so full paths are built from the requested path.
+- **SMB** (SMBLibrary since 2026-11-30, replacing EzSmb, which wrapped an old fork of it and opened a connection per
+  operation, without free space, hidden attributes or streams of unknown size): one `SMB2Client` per instance,
+  connected at the first operation, and one tree connection per share (`smb://host/share/path`; the host alone lists
+  its shares). Files are read and written in order in blocks of the negotiated size (`SmbStream`, not seekable), so
+  compression is supported; a written file is opened with `FILE_OVERWRITE_IF` (created or truncated). Free space from
+  `FileFsFullSizeInformation`, hidden items from the attributes. Delete = disposition "delete pending" (folders only
+  when empty, recursion in `Smb.DeleteDirectory`); rename = `FileRenameInformationType2` with the path from the share
+  root. Full paths are built from the requested path. Not tried yet on a real server.
 - **Time left** (`EtaEstimator`): work = bytes + items x fixed cost (256 KiB local, 2 MiB when a remote file
   manager is involved), speed over the last 30 s, null (`--:--:--`) during the first 3 s or when nothing moves.
   Every phase (copy, deletion, verification) starts its own estimate with `BaseJob.StartEta`.
@@ -197,6 +206,10 @@
   Too many values, an index without path and invalid OAuth urls are reported by `Arguments.Validate` like the parser
   errors. Restore and sync take one destination (`Arguments.Validate`). `--parallelFiles` (default 1) sets `ParallelFiles`. The CLI does not persist destination ids: the
   jobs match the recorded destinations by path. Built by `Arguments.GetDestinations` / `GetBackupDestinations`.
+- **Restore exclusions** (`RestoreJobSettings.Exclude`, CLI `--exclude`, 2026-11-30): the same patterns as backup and
+  sync; an excluded item is neither restored nor deleted from the destination (the destination is read without it,
+  and backed up items inside an excluded directory are skipped with `BaseJob.IsExcludedWithParents`, since the items
+  of a backup are not read folder by folder). The GUI restore has no exclusions.
 - **Restore does not retry a `MissingDestinationException`**: the destination does not appear by retrying.
 - **Database of another backup**: every copy of the database records the destinations of its backup. When a
   destination has a database that the newest copy does not record, the destinations hold different backups and
@@ -206,7 +219,11 @@
 - **Free space**: backup and sync set `SpaceConfirmArgs.AvailableBytes` (sum of the destinations, null when one
   cannot report it) and `NeededBytes` (bytes to copy, less the deleted ones for sync; compression is not estimated)
   before the confirmation, with a log warning when it is not enough. The CLI adds it to the question (default "no"),
-  the GUI, which confirms the job before starting it, asks again only then.
+  the GUI, which confirms the job before starting it, asks again only then (`MessageDialog.ConfirmSpace`).
+  Restore does the same since 2026-11-30 (`RestoreJob.ConfirmArgs` is a `SpaceConfirmArgs`): needed = restored bytes
+  less the deleted files and the destination files it replaces (the temporary copy of a replaced file is not
+  counted). A replaced file now takes the size of the backed up one, which is what is written and declared to the
+  uploads (it kept the size of the old destination file).
 - **GUI**: a backup job keeps its first destination in `Job.Destination` (old settings files load unchanged) and the
   others in `BackupJob.MoreDestinations`; `Job.Destinations` lists them all, `Job.GetBackupDestinations()` converts
   them for the library. Every `Position` has a persisted `Id` (positions saved before get one when loaded, kept from

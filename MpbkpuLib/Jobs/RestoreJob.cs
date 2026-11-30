@@ -53,7 +53,7 @@ public class RestoreJob : BaseJob
     public delegate void StepHandler(object sender, Steps step);
     public event StepHandler? Step;
 
-    public class ConfirmArgs : EventArgs
+    public class ConfirmArgs : SpaceConfirmArgs
     {
         /// <summary>
         /// Number of files that will be deleted from the destination
@@ -178,7 +178,9 @@ public class RestoreJob : BaseJob
             // Read destination
             Step?.Invoke(this, Steps.ReadDestination);
             LogInfo($"Reading destination {Settings.Destination}");
-            if (!await ReadPathContent(backupFile, _destinationFm, _destinationPath, true, File.FileActions.Delete, _cancellationToken)) {
+            // Excluded items are not read, so they are never deleted
+            if (!await ReadPathContent(backupFile, _destinationFm, _destinationPath, true, File.FileActions.Delete, _cancellationToken,
+                    Settings.Exclude)) {
                 LogError("Failed to read destination");
                 return false;
             }
@@ -192,17 +194,40 @@ public class RestoreJob : BaseJob
         Step?.Invoke(this, Steps.CalculateFilesToRestore);
         // Compute files to restore
         char? separator = null;
+        // Size of the destination files that will be replaced: their space is freed
+        long replacedBytes = 0;
+        void Replace(File file, BackupItem item)
+        {
+            replacedBytes += file.Size;
+            file.BackupItemId = item.Id;
+            // The size written (and declared to the uploads) is the one of the backed up file
+            file.Size = item.OriginalSize;
+            file.FileAction = File.FileActions.Restore;
+        }
+        // The items of the destination by relative path, with the case rule of the destination; two backed up names that
+        // differ only in case are one item in a case-insensitive destination: the first one is restored
+        var destinationFiles = new Dictionary<string, File>(_destinationFm!.PathComparer);
+        var restoredPaths = new HashSet<string>(_destinationFm.PathComparer);
+        if (!singleItem) {
+            foreach (var destinationFile in await backupFile.Files.Where(f => f.FileAction == File.FileActions.Delete).ToListAsync())
+                destinationFiles[destinationFile.RelativePath!] = destinationFile;
+        }
         await foreach (var item in backupFile.GetBackupItems(bkp.Id)) {
             if (_cancellationToken?.IsCancellationRequested == true) {
                 LogInfo("Cancelled by user");
                 return false;
             }
 
+            if (separator == null) {
+                using var sourceFm = FileManagerFactory.GetFileManager(item.OriginalPath, out _);
+                separator = sourceFm.PathSeparator;
+            }
+            if (IsExcludedWithParents(item.OriginalRelativePath, separator.Value, Settings.Exclude)) {
+                LogDebug($"  Excluded {item.OriginalRelativePath}");
+                continue;
+            }
+
             if (singleItem) {
-                if (separator == null) {
-                    using var sourceFm = FileManagerFactory.GetFileManager(item.OriginalPath, out _);
-                    separator = sourceFm.PathSeparator;
-                }
                 var relativePath = GetSingleItemPath(item.OriginalRelativePath!, separator.Value);
                 if (relativePath != null) {
                     backupFile.Files.Add(new File()
@@ -219,9 +244,11 @@ public class RestoreJob : BaseJob
                 continue;
             }
 
-            var file = await backupFile.Files
-                .Where(f => f.RelativePath == item.OriginalRelativePath)
-                .FirstOrDefaultAsync();
+            if (!restoredPaths.Add(item.OriginalRelativePath!)) {
+                LogWarning($"Not restoring {item.OriginalRelativePath}: the destination does not tell its name from another one that differs only in case");
+                continue;
+            }
+            destinationFiles.TryGetValue(item.OriginalRelativePath!, out var file);
             if (file == null) {
                 file = new File()
                 {
@@ -235,22 +262,15 @@ public class RestoreJob : BaseJob
                 };
                 backupFile.Files.Add(file);
             } else if (file.Type == File.FileTyes.File) {
-                if (Settings.SkipHashCheck) {
-                    if (file.Size != item.OriginalSize || !Files.SameModificationTime(file.LastModified, item.OriginalLastModified)) {
-                        file.BackupItemId = item.Id;
-                        file.FileAction = File.FileActions.Restore;
-                    } else {
-                        file.FileAction = File.FileActions.None;
-                    }
-                } else {
-                    var hash = await Files.GetSha256(_destinationFm, file.FullPath, null, _cancellationToken);
-                    if (hash != item.OriginalSha256) {
-                        file.BackupItemId = item.Id;
-                        file.FileAction = File.FileActions.Restore;
-                    } else {
-                        file.FileAction = File.FileActions.None;
-                    }
-                }
+                bool changed;
+                if (Settings.SkipHashCheck)
+                    changed = file.Size != item.OriginalSize || !Files.SameModificationTime(file.LastModified, item.OriginalLastModified);
+                else
+                    changed = await Files.GetSha256(_destinationFm, file.FullPath, null, _cancellationToken) != item.OriginalSha256;
+                if (changed)
+                    Replace(file, item);
+                else
+                    file.FileAction = File.FileActions.None;
             } else {
                 file.FileAction = File.FileActions.None;
             }
@@ -278,6 +298,11 @@ public class RestoreJob : BaseJob
             LogInfo("No files to restore");
             return true;
         }
+
+        // The temporary copy of a replaced file needs its space until the rename: not estimated, like compression
+        var space = new SpaceEstimate();
+        await ReadSpace(space, _destinationFm!, _destinationPath!);
+        CheckSpace(cArgs, space.Current?.Available, cArgs.BytesToRestore - cArgs.BytesToDelete - replacedBytes);
 
         if (ConfirmRestore != null) {
             if (!await ConfirmRestore.Invoke(this, cArgs)) {

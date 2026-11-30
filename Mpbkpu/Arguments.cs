@@ -269,7 +269,7 @@ public class Arguments : IOptions
     }
 
     [Option("exclude", 'e',
-        Description = "File or directory to exclude from the backup",
+        Description = "File or directory (name, relative path or wildcard pattern) to exclude: not backed up, not synchronized, or neither restored nor deleted by a restore",
         OnlyForVerbs = "Backup;Restore;SyncDirectory")]
     public List<string>? Exclude { get; set; }
 

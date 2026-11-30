@@ -94,6 +94,7 @@
   "PathHintFtp": "host/folder. Add ?tls=required to refuse servers without TLS, ?fingerprint=... to trust a self-signed certificate (the error shows its fingerprint).",
   "PathHintSftp": "host/folder. Password 'keyfile=path' (or 'keyfile=path;passphrase=...') for a key; add ?hostkey=... to accept a changed host key (the error shows it).",
   "ConfirmNotEnoughSpace": "The destinations have {0} free and the job has to write {1} (before compression). Continue?",
+  "ConfirmRestoreNotEnoughSpace": "The folder has {0} free and the restore has to write {1}. Continue?",
   "Theme": "Theme",
   "Theme_System": "System",
   "Theme_Light": "Light",

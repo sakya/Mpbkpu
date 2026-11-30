@@ -94,6 +94,7 @@
   "PathHintFtp": "host/cartella. Aggiungi ?tls=required per rifiutare i server senza TLS, ?fingerprint=... per fidarti di un certificato self-signed (l'errore ne mostra l'impronta).",
   "PathHintSftp": "host/cartella. Password 'keyfile=percorso' (o 'keyfile=percorso;passphrase=...') per una chiave; aggiungi ?hostkey=... per accettare una chiave host cambiata (l'errore la mostra).",
   "ConfirmNotEnoughSpace": "Le destinazioni hanno {0} liberi e il job deve scrivere {1} (prima della compressione). Continuare?",
+  "ConfirmRestoreNotEnoughSpace": "La cartella ha {0} liberi e il ripristino deve scrivere {1}. Continuare?",
   "Theme": "Tema",
   "Theme_System": "Sistema",
   "Theme_Light": "Chiaro",

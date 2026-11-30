@@ -49,4 +49,10 @@ public class RestoreJobSettings : BackupDestinationsJobSettings
     /// and makes <see cref="Destination"/> identical to it.
     /// </summary>
     public string? RelativePath { get; set; }
+
+    /// <summary>
+    /// Files and directories (relative paths, names or wildcard patterns, see BackupJobSettings.Exclude) neither
+    /// restored nor deleted from <see cref="Destination"/>
+    /// </summary>
+    public List<string>? Exclude { get; set; }
 }

@@ -23,6 +23,7 @@ public class RestoreAction : BaseAction
 
             SkipHashCheck = pArgs.SkipHashCheck,
             RetryOnError = pArgs.RetryOnError ?? 3,
+            Exclude = pArgs.Exclude,
         }, pArgs);
 
         using var job = new RestoreJob(settings);
@@ -55,7 +56,7 @@ public class RestoreAction : BaseAction
         var msg = e.FilesToDelete > 0 ?
             $"Delete {e.FilesToDelete} ({MpbkpuLib.Utility.String.BytesToString(e.BytesToDelete)}), restore {e.FilesToRestore} files ({MpbkpuLib.Utility.String.BytesToString(e.BytesToRestore)})?" :
             $"Restore {e.FilesToRestore} files ({MpbkpuLib.Utility.String.BytesToString(e.BytesToRestore)})?";
-        return Task.FromResult(_pArgs!.AlwaysYes || Confirm(msg, true));
+        return Task.FromResult(_pArgs!.AlwaysYes || Confirm($"{msg}{SpaceWarning(e)}", !e.NotEnoughSpace));
     }
     #endregion
 }

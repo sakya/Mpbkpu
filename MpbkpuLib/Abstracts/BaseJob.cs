@@ -317,6 +317,23 @@ public abstract class BaseJob : IDisposable
     }
 
     /// <summary>
+    /// <see cref="IsExcluded"/> for an item of a list that is not read folder by folder (the items of a backup): the
+    /// content of an excluded directory is excluded too
+    /// </summary>
+    protected static bool IsExcludedWithParents(string? relativePath, char pathSeparator, IReadOnlyCollection<string>? exclude)
+    {
+        if (string.IsNullOrEmpty(relativePath) || exclude == null || exclude.Count == 0)
+            return false;
+
+        var parts = ToPortablePath(relativePath, pathSeparator).Split('/');
+        for (var i = 1; i <= parts.Length; i++) {
+            if (IsExcluded(string.Join('/', parts[..i]), '/', exclude))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Convert a relative path to use '/' as separator, to compare paths of different file managers
     /// </summary>
     protected static string ToPortablePath(string relativePath, char pathSeparator)

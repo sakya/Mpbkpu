@@ -301,16 +301,26 @@ public class SyncDirectoryJob : BaseJob
     /// </summary>
     private async Task CalculateActions(BackupFile backupFile)
     {
-        // Source and destination can use different path separators: compare portable relative paths
-        var destItems = new Dictionary<string, File>(StringComparer.Ordinal);
+        // Source and destination can use different path separators: compare portable relative paths, with the case
+        // rule of the destination (a case-insensitive destination holds "a.txt" for a source "A.txt")
+        var comparer = BackupFm!.PathComparer;
+        var destItems = new Dictionary<string, File>(comparer);
         foreach (var d in await backupFile.Files.Where(f => f.FileAction == File.FileActions.Delete).ToListAsync())
-            destItems[ToPortablePath(d.RelativePath!, BackupFm!.PathSeparator)] = d;
+            destItems[ToPortablePath(d.RelativePath!, BackupFm.PathSeparator)] = d;
         var sourceItems = await backupFile.Files.Where(f => f.FileAction == File.FileActions.Backup).ToListAsync();
+        var sourcePaths = new HashSet<string>(comparer);
 
         foreach (var sourceItem in sourceItems) {
             if (_cancellationToken?.IsCancellationRequested == true)
                 return;
-            if (!destItems.TryGetValue(ToPortablePath(sourceItem.RelativePath!, _sourceFm!.PathSeparator), out var destItem))
+            var path = ToPortablePath(sourceItem.RelativePath!, _sourceFm!.PathSeparator);
+            // Names that differ only in case in a case-sensitive source are the same item in the destination
+            if (!sourcePaths.Add(path)) {
+                LogWarning($"Not copying {sourceItem.FullPath}: the destination does not tell its name from another one that differs only in case");
+                sourceItem.FileAction = File.FileActions.None;
+                continue;
+            }
+            if (!destItems.TryGetValue(path, out var destItem))
                 continue;
             // A file replaced by a directory (or vice versa): delete the destination item, then copy the source one
             if (sourceItem.Type != destItem.Type)
@@ -326,7 +336,8 @@ public class SyncDirectoryJob : BaseJob
         // Never delete the content of a source directory that could not be read
         var unreadable = UnreadableDirectories.Select(d => $"{ToPortablePath(d, _sourceFm!.PathSeparator)}/").ToList();
         foreach (var (path, destItem) in destItems) {
-            if (destItem.FileAction == File.FileActions.Delete && unreadable.Any(u => path.StartsWith(u, StringComparison.Ordinal))) {
+            if (destItem.FileAction == File.FileActions.Delete &&
+                unreadable.Any(u => path.StartsWith(u, BackupFm.IsCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))) {
                 LogWarning($"Not deleting {destItem.FullPath}: the source directory could not be read");
                 destItem.FileAction = File.FileActions.None;
             }

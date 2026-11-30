@@ -10,6 +10,12 @@ namespace MpbkpuLib.Interfaces
         bool IsCaseSensitive { get; }
 
         /// <summary>
+        /// Compares names and paths as the file system does: a case-insensitive file system cannot hold two names that
+        /// differ only in case, so jobs match its items ignoring the case
+        /// </summary>
+        StringComparer PathComparer => IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+        /// <summary>
         /// Get the scheme of the file system
         /// </summary>
         /// <returns></returns>

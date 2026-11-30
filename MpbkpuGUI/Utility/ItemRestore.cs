@@ -95,6 +95,14 @@ public static class ItemRestore
                 if (running)
                     setMessage(step == RestoreJob.Steps.RestoreFiles ? localizer[texts.Progress] : localizer[$"Step_{step}"]);
             });
+            // Confirmed before starting: asked again only when the folder has not enough free space
+            var declined = false;
+            job.ConfirmRestore += async (_, e) =>
+            {
+                var confirmed = await MessageDialog.ConfirmSpace(e, "ConfirmRestoreNotEnoughSpace");
+                declined = !confirmed;
+                return confirmed;
+            };
             job.RestoreProgress += (_, args) => Dispatcher.UIThread.Post(() =>
             {
                 if (running)
@@ -107,7 +115,7 @@ public static class ItemRestore
             var res = await Task.Run(() => job.Run(cts.Token));
             running = false;
             spinner.IsVisible = false;
-            if (cts.IsCancellationRequested)
+            if (cts.IsCancellationRequested || declined)
                 await MessageDialog.ShowMessage(App.GetMainWindow(), localizer["RestoreCancelled"], MessageDialog.Icons.Info);
             else if (res.Success)
                 await MessageDialog.ShowMessage(App.GetMainWindow(), localizer[texts.Completed], MessageDialog.Icons.Info);
